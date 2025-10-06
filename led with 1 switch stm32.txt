@@ -1,0 +1,43 @@
+#include "stm32f4xx.h"
+#include "stm32f4xx_rcc.h"
+
+void delay()
+{
+  for(int i=0; i<0x3FF; i++)
+    for(int j=0; j<0x3FF; j++);
+}
+
+void mx_pinout_config(void)
+{
+  // Enable clocks for GPIOF (LEDs) and GPIOC (Switch)
+  RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOF | RCC_AHB1Periph_GPIOC, ENABLE);
+
+  // ---------------- Configure GPIOF (PF0–PF3) as OUTPUT ----------------
+  GPIOF->MODER   |= 0x00000055;     // PF0–PF3 as output (01 for each pin)
+  GPIOF->OTYPER  = 0x00000000;      // Push-pull
+  GPIOF->PUPDR   = 0x00000000;      // No pull-up/down
+  GPIOF->OSPEEDR = 0xFFFFFFFF;      // High speed
+  GPIOF->ODR     = 0x00000000;      // Start with all LEDs OFF
+
+  // ---------------- Configure GPIOC (PC6) as INPUT ----------------
+  GPIOC->MODER   &= ~(3 << (6 * 2));  // PC6 input mode (00)
+  GPIOC->PUPDR   |=  (1 << (6 * 2));  // Pull-up (01)
+}
+
+int main(void)
+{
+  int val;
+  mx_pinout_config();
+
+  while (1)
+  {
+    val = (GPIOC->IDR >> 6) & 0x01;   // Read switch on PC6
+
+    if (val == 0)                     // If switch pressed (active low)
+      GPIOF->ODR = 0x0000000F;        // Turn ON LEDs (PF0–PF3)
+    else
+      GPIOF->ODR = 0x00000000;        // Turn OFF LEDs
+
+    delay();
+  }
+}

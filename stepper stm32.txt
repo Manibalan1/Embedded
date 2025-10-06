@@ -1,0 +1,84 @@
+#include "stm32f4xx.h"
+#include "stm32f4xx_rcc.h"
+#include "stm32f4xx_gpio.h"
+
+void delay()
+{
+  for(int i = 0; i < 0xFF; i++)
+    for(int j = 0; j < 0xFF; j++);
+}
+
+void mx_pinout_config(void)
+{
+  GPIO_InitTypeDef GPIO_InitStruct;
+
+  /* Enable GPIO port clocks */
+  RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOF | RCC_AHB1Periph_GPIOD, ENABLE);
+
+  /* Configure GPIOF pins: PF13, PF14, PF15 as outputs */
+  GPIO_InitStruct.GPIO_Pin = GPIO_Pin_13 | GPIO_Pin_14 | GPIO_Pin_15;
+  GPIO_InitStruct.GPIO_Mode = GPIO_Mode_OUT;
+  GPIO_InitStruct.GPIO_OType = GPIO_OType_PP;
+  GPIO_InitStruct.GPIO_PuPd = GPIO_PuPd_NOPULL;
+  GPIO_InitStruct.GPIO_Speed = GPIO_Speed_50MHz;
+  GPIO_Init(GPIOF, &GPIO_InitStruct);
+
+  /* Configure GPIOD pin: PD11 as output */
+  GPIO_InitStruct.GPIO_Pin = GPIO_Pin_11;
+  GPIO_InitStruct.GPIO_Mode = GPIO_Mode_OUT;
+  GPIO_InitStruct.GPIO_OType = GPIO_OType_PP;
+  GPIO_InitStruct.GPIO_PuPd = GPIO_PuPd_NOPULL;
+  GPIO_InitStruct.GPIO_Speed = GPIO_Speed_50MHz;
+  GPIO_Init(GPIOD, &GPIO_InitStruct);
+}
+
+int main(void)
+{
+  mx_pinout_config();
+
+  while (1)
+  {
+    // Half-step sequence (8 steps)
+    // Coils: PD11 = IN1, PF13 = IN2, PF14 = IN3, PF15 = IN4
+
+    // Step 1: IN1
+    GPIOD->ODR = 0x0800;        // PD11 = 1
+    GPIOF->ODR = 0x00000000;    // PF13-15 = 0
+    delay();
+
+    // Step 2: IN1 + IN2
+    GPIOD->ODR = 0x0800;        // PD11 = 1
+    GPIOF->ODR = 0x00002000;    // PF13 = 1
+    delay();
+
+    // Step 3: IN2
+    GPIOD->ODR = 0x0000;
+    GPIOF->ODR = 0x00002000;    // PF13 = 1
+    delay();
+
+    // Step 4: IN2 + IN3
+    GPIOD->ODR = 0x0000;
+    GPIOF->ODR = 0x00006000;    // PF13=1, PF14=1
+    delay();
+
+    // Step 5: IN3
+    GPIOD->ODR = 0x0000;
+    GPIOF->ODR = 0x00004000;    // PF14 = 1
+    delay();
+
+    // Step 6: IN3 + IN4
+    GPIOD->ODR = 0x0000;
+    GPIOF->ODR = 0x0000C000;    // PF14=1, PF15=1
+    delay();
+
+    // Step 7: IN4
+    GPIOD->ODR = 0x0000;
+    GPIOF->ODR = 0x00008000;    // PF15 = 1
+    delay();
+
+    // Step 8: IN4 + IN1
+    GPIOD->ODR = 0x0800;        // PD11 = 1
+    GPIOF->ODR = 0x00008000;    // PF15 = 1
+    delay();
+  }
+}

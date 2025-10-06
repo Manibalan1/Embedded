@@ -1,0 +1,60 @@
+/* ************************************************
+ * Project name : Gradual Speed Control of DC Motor
+ * Microcontroller : TM4C123 TIVA C Launchpad
+ * Description : Gradually increase the speed of a 12V DC motor using PWM
+ * Author : Generated using TM4C123 PWM examples
+ * Date : 06/10/2025
+ ***************************************************/
+
+#include <stdint.h>
+#include "inc/tm4c123gh6pm.h"
+
+// Function to generate delay in milliseconds
+void delayMs(int n)
+{
+    int i, j;
+    for(i = 0; i < n; i++)
+        for(j = 0; j < 3180; j++)
+            {}  // do nothing, approx 1 ms at 16 MHz
+}
+
+int main(void)
+{
+    /* 1. Enable Peripheral Clocks */
+    SYSCTL_RCGCPWM_R |= (1 << 1);    // Enable clock for PWM1
+    SYSCTL_RCGCGPIO_R |= (1 << 5);   // Enable clock for GPIOF
+    while((SYSCTL_PRGPIO_R & (1 << 5)) == 0); // Wait until GPIOF ready
+
+    /* 2. Use system clock directly for PWM (no divider) */
+    SYSCTL_RCC_R &= ~0x00100000;     // Clear USEPWMDIV bit
+
+    /* 3. Configure PF2 for M1PWM6 */
+    GPIO_PORTF_AFSEL_R |= (1 << 2);         // Enable alternate function on PF2
+    GPIO_PORTF_PCTL_R &= ~0x00000F00;       // Clear PF2 PCTL bits
+    GPIO_PORTF_PCTL_R |= 0x00000500;        // Set PF2 to M1PWM6
+    GPIO_PORTF_DEN_R |= (1 << 2);           // Digital enable PF2
+    GPIO_PORTF_DIR_R |= (1 << 2);           // Set PF2 as output
+
+    /* 4. Configure PWM1 Generator 3, output A (M1PWM6) */
+    PWM1_3_CTL_R = 0;                        // Disable generator while configuring
+    PWM1_3_GENA_R = 0x0000008C;              // PWM high at LOAD, low at Compare-A
+    PWM1_3_LOAD_R = 16000;                   // Set period (1 kHz PWM if clock = 16 MHz)
+    PWM1_3_CMPA_R = 0;                        // Start with 0% duty cycle
+    PWM1_3_CTL_R = 1;                        // Enable generator
+    PWM1_ENABLE_R |= (1 << 6);               // Enable M1PWM6 output
+
+    /* 5. Gradually increase duty cycle to max */
+    for(uint32_t duty = 0; duty <= 16000; duty += 100)  // ramp in ~1% steps
+    {
+        PWM1_3_CMPA_R = duty;    // Update duty cycle
+        delayMs(20);             // Delay for smooth ramp
+    }
+
+    /* 6. Keep motor running at maximum speed (100% duty cycle) */
+    PWM1_3_CMPA_R = 16000;
+
+    while(1)
+    {
+        // Motor continues running at maximum speed
+    }
+}

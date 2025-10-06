@@ -1,0 +1,74 @@
+/* ************************************************
+ * Project name : DC Motor Control with Switches
+ * Microcontroller : TM4C123 TIVA C Launchpad
+ * Description : Rotate motor CW or CCW based on switch inputs using L293D
+ * Author : Generated based on user requirements
+ * Date : 06/10/2025
+ ***************************************************/
+
+#include <stdint.h>
+#include <stdbool.h>
+#include "inc/hw_memmap.h"
+#include "inc/hw_gpio.h"
+#include "driverlib/sysctl.h"
+#include "driverlib/gpio.h"
+
+// Define switch pins
+#define SWITCH_CW  GPIO_PIN_4  // PF4 -> Clockwise
+#define SWITCH_CCW GPIO_PIN_0  // PF0 -> Anticlockwise
+
+// Define motor pins
+#define MOTOR_IN1 GPIO_PIN_2  // PF2
+#define MOTOR_IN2 GPIO_PIN_3  // PF3
+
+// Simple delay function
+void delay(uint32_t count)
+{
+    SysCtlDelay(count);
+}
+
+int main(void)
+{
+    // 1. Set system clock to 50 MHz using PLL and 16 MHz crystal
+    SysCtlClockSet(SYSCTL_SYSDIV_4 | SYSCTL_USE_PLL | SYSCTL_OSC_MAIN | SYSCTL_XTAL_16MHZ);
+
+    // 2. Enable GPIO Port F for switches and motor pins
+    SysCtlPeripheralEnable(SYSCTL_PERIPH_GPIOF);
+
+    // 3. Unlock PF0 (switch pin) because it is locked by default
+    HWREG(GPIO_PORTF_BASE + GPIO_O_LOCK) = GPIO_LOCK_KEY;
+    HWREG(GPIO_PORTF_BASE + GPIO_O_CR) |= SWITCH_CCW;
+    HWREG(GPIO_PORTF_BASE + GPIO_O_LOCK) = 0;
+
+    // 4. Configure switches as input
+    GPIODirModeSet(GPIO_PORTF_BASE, SWITCH_CW | SWITCH_CCW, GPIO_DIR_MODE_IN);
+    GPIOPadConfigSet(GPIO_PORTF_BASE, SWITCH_CW | SWITCH_CCW, GPIO_STRENGTH_2MA, GPIO_PIN_TYPE_STD_WPU);
+
+    // 5. Configure motor pins as output
+    GPIOPinTypeGPIOOutput(GPIO_PORTF_BASE, MOTOR_IN1 | MOTOR_IN2);
+
+    while(1)
+    {
+        // 6. Clockwise rotation (PF4 pressed)
+        if(GPIOPinRead(GPIO_PORTF_BASE, SWITCH_CW) == 0x00)
+        {
+            // Stop motor briefly before changing direction
+            GPIOPinWrite(GPIO_PORTF_BASE, MOTOR_IN1 | MOTOR_IN2, 0x00);
+            delay(2000000);
+            GPIOPinWrite(GPIO_PORTF_BASE, MOTOR_IN1 | MOTOR_IN2, MOTOR_IN1); // IN1=1, IN2=0
+        }
+        // 7. Anticlockwise rotation (PF0 pressed)
+        else if(GPIOPinRead(GPIO_PORTF_BASE, SWITCH_CCW) == 0x00)
+        {
+            // Stop motor briefly before changing direction
+            GPIOPinWrite(GPIO_PORTF_BASE, MOTOR_IN1 | MOTOR_IN2, 0x00);
+            delay(2000000);
+            GPIOPinWrite(GPIO_PORTF_BASE, MOTOR_IN1 | MOTOR_IN2, MOTOR_IN2); // IN1=0, IN2=1
+        }
+        // 8. Stop motor if no switch pressed
+        else
+        {
+            GPIOPinWrite(GPIO_PORTF_BASE, MOTOR_IN1 | MOTOR_IN2, 0x00);
+        }
+    }
+}

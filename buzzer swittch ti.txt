@@ -1,0 +1,58 @@
+/* ************************************************
+ * Project name : Buzzer control using switch
+ * Microcontroller : TM4C123 TIVA C Launchpad
+ * Description : Turns the buzzer ON only when the switch is pressed
+ * Author : Adapted from previous examples
+ * Date : 06/10/2025
+ ***************************************************/
+
+#include <stdint.h>
+#include <stdbool.h>
+#include "inc/hw_memmap.h"
+#include "inc/hw_gpio.h"
+#include "driverlib/sysctl.h"
+#include "driverlib/gpio.h"
+
+// Define switch and buzzer pins
+#define SWITCH_PIN GPIO_PIN_4   // PF4 (SW1 on TIVA C)
+#define BUZZER_PIN GPIO_PIN_7   // PD7 (connected to buzzer)
+
+int main(void)
+{
+    // Set system clock to 50 MHz using PLL
+    SysCtlClockSet(SYSCTL_SYSDIV_4 | SYSCTL_USE_PLL | SYSCTL_OSC_MAIN | SYSCTL_XTAL_16MHZ);
+
+    // Enable GPIO Port F (for switch) and Port D (for buzzer)
+    SysCtlPeripheralEnable(SYSCTL_PERIPH_GPIOF);
+    SysCtlPeripheralEnable(SYSCTL_PERIPH_GPIOD);
+
+    // Unlock PF4 (Switch pin) because it's a locked pin
+    HWREG(GPIO_PORTF_BASE + GPIO_O_LOCK) = GPIO_LOCK_KEY;
+    HWREG(GPIO_PORTF_BASE + GPIO_O_CR) |= SWITCH_PIN;
+    HWREG(GPIO_PORTF_BASE + GPIO_O_LOCK) = 0;
+
+    // Set PF4 as input
+    GPIODirModeSet(GPIO_PORTF_BASE, SWITCH_PIN, GPIO_DIR_MODE_IN);
+
+    // Enable internal pull-up resistor on PF4
+    GPIOPadConfigSet(GPIO_PORTF_BASE, SWITCH_PIN, GPIO_STRENGTH_2MA, GPIO_PIN_TYPE_STD_WPU);
+
+    // Configure PD7 as output for buzzer
+    GPIOPinTypeGPIOOutput(GPIO_PORTD_BASE, BUZZER_PIN);
+
+    while(1)
+    {
+        // Check if switch is pressed (logic LOW because of pull-up)
+        if(GPIOPinRead(GPIO_PORTF_BASE, SWITCH_PIN) == 0x00)
+        {
+            // Turn ON buzzer
+            GPIOPinWrite(GPIO_PORTD_BASE, BUZZER_PIN, BUZZER_PIN);
+        }
+        else
+        {
+            // Turn OFF buzzer
+            GPIOPinWrite(GPIO_PORTD_BASE, BUZZER_PIN, 0x00);
+        }
+    }
+}
+

@@ -1,0 +1,50 @@
+#include <stdint.h>
+#include <stdbool.h>
+#include "inc/hw_memmap.h"
+#include "inc/hw_types.h"
+#include "inc/hw_gpio.h"
+#include "driverlib/sysctl.h"
+#include "driverlib/gpio.h"
+
+int main(void)
+{
+    // Set system clock to 40 MHz
+    SysCtlClockSet(SYSCTL_SYSDIV_5 | SYSCTL_USE_PLL | SYSCTL_XTAL_16MHZ | SYSCTL_OSC_MAIN);
+
+    // Enable GPIOF
+    SysCtlPeripheralEnable(SYSCTL_PERIPH_GPIOF);
+
+    // Unlock PF0 (SW2)
+    HWREG(GPIO_PORTF_BASE + GPIO_O_LOCK) = GPIO_LOCK_KEY;
+    HWREG(GPIO_PORTF_BASE + GPIO_O_CR) |= 0x01;
+    HWREG(GPIO_PORTF_BASE + GPIO_O_LOCK) = 0;
+
+    // PF1 & PF2 → Motor direction control
+    GPIOPinTypeGPIOOutput(GPIO_PORTF_BASE, GPIO_PIN_1 | GPIO_PIN_2);
+
+    // PF0 (SW2) & PF4 (SW1) → Inputs with pull-up
+    GPIOPinTypeGPIOInput(GPIO_PORTF_BASE, GPIO_PIN_0 | GPIO_PIN_4);
+    GPIOPadConfigSet(GPIO_PORTF_BASE, GPIO_PIN_0 | GPIO_PIN_4,
+                     GPIO_STRENGTH_2MA, GPIO_PIN_TYPE_STD_WPU);
+
+    while(1)
+    {
+        // SW1 pressed → PF4 = 0 → Clockwise
+        if(GPIOPinRead(GPIO_PORTF_BASE, GPIO_PIN_4) == 0)
+        {
+            GPIOPinWrite(GPIO_PORTF_BASE, GPIO_PIN_1, GPIO_PIN_1); // IN1 = 1
+            GPIOPinWrite(GPIO_PORTF_BASE, GPIO_PIN_2, 0x00);       // IN2 = 0
+        }
+        // SW2 pressed → PF0 = 0 → Anticlockwise
+        else if(GPIOPinRead(GPIO_PORTF_BASE, GPIO_PIN_0) == 0)
+        {
+            GPIOPinWrite(GPIO_PORTF_BASE, GPIO_PIN_1, 0x00);       // IN1 = 0
+            GPIOPinWrite(GPIO_PORTF_BASE, GPIO_PIN_2, GPIO_PIN_2); // IN2 = 1
+        }
+        else
+        {
+            // Stop motor
+            GPIOPinWrite(GPIO_PORTF_BASE, GPIO_PIN_1 | GPIO_PIN_2, 0x00);
+        }
+    }
+}
